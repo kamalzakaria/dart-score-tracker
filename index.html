@@ -1,0 +1,1975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="A beautifully simple dart score tracker for 101, 301, 501 and beyond.">
+<title>Oche — Dart Score Tracker</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='46' fill='%23111'/><circle cx='50' cy='50' r='30' fill='%2330D158'/><circle cx='50' cy='50' r='16' fill='%23111'/><circle cx='50' cy='50' r='6' fill='%23FF453A'/></svg>">
+<style>
+  :root {
+    --bg: #000000;
+    --surface: rgba(255, 255, 255, 0.055);
+    --surface-2: rgba(255, 255, 255, 0.09);
+    --hairline: rgba(255, 255, 255, 0.10);
+    --hairline-strong: rgba(255, 255, 255, 0.18);
+    --label: #f5f5f7;
+    --label-2: rgba(235, 235, 245, 0.62);
+    --label-3: rgba(235, 235, 245, 0.32);
+    --green: #30d158;
+    --blue: #0a84ff;
+    --red: #ff453a;
+    --orange: #ff9f0a;
+    --purple: #bf5af2;
+    --spring: cubic-bezier(0.32, 0.72, 0, 1);
+    --ease: cubic-bezier(0.4, 0, 0.2, 1);
+    --r-lg: 26px;
+    --r-md: 18px;
+    --r-sm: 12px;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-t: env(safe-area-inset-top, 0px);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body { height: 100%; overscroll-behavior: none; }
+
+  body {
+    background: var(--bg);
+    color: var(--label);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+    font-size: 17px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    letter-spacing: -0.01em;
+    display: flex;
+    justify-content: center;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* Ambient light — the faint glow that makes the black feel deep rather than flat */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: -30%;
+    z-index: -1;
+    background:
+      radial-gradient(48% 38% at 24% 8%, rgba(48, 209, 88, 0.16), transparent 62%),
+      radial-gradient(44% 36% at 82% 12%, rgba(10, 132, 255, 0.14), transparent 60%),
+      radial-gradient(60% 46% at 50% 104%, rgba(191, 90, 242, 0.10), transparent 66%);
+    filter: blur(30px);
+    pointer-events: none;
+    animation: drift 28s var(--ease) infinite alternate;
+  }
+  @keyframes drift {
+    from { transform: translate3d(-1.5%, -1%, 0) scale(1); }
+    to   { transform: translate3d(1.5%, 1.5%, 0) scale(1.08); }
+  }
+
+  .app {
+    width: 100%;
+    max-width: 620px;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: calc(var(--safe-t) + 20px) 20px calc(var(--safe-b) + 20px);
+  }
+
+  .screen { display: none; flex: 1; flex-direction: column; }
+  .screen.active { display: flex; animation: screen-in 0.55s var(--spring) both; }
+  @keyframes screen-in {
+    from { opacity: 0; transform: translateY(14px) scale(0.985); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-lg);
+    backdrop-filter: blur(40px) saturate(180%);
+    -webkit-backdrop-filter: blur(40px) saturate(180%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 40px rgba(0, 0, 0, 0.5);
+  }
+
+  /* ── Setup ─────────────────────────────────────────────── */
+
+  .hero { text-align: center; padding: 26px 0 30px; }
+
+  .board {
+    width: 78px;
+    height: 78px;
+    margin: 0 auto 20px;
+    border-radius: 50%;
+    background: conic-gradient(#1c1c1e 0 9deg, #f5f5f7 9deg 18deg, #1c1c1e 18deg 27deg, #f5f5f7 27deg 36deg,
+      #1c1c1e 36deg 45deg, #f5f5f7 45deg 54deg, #1c1c1e 54deg 63deg, #f5f5f7 63deg 72deg,
+      #1c1c1e 72deg 81deg, #f5f5f7 81deg 90deg, #1c1c1e 90deg 99deg, #f5f5f7 99deg 108deg,
+      #1c1c1e 108deg 117deg, #f5f5f7 117deg 126deg, #1c1c1e 126deg 135deg, #f5f5f7 135deg 144deg,
+      #1c1c1e 144deg 153deg, #f5f5f7 153deg 162deg, #1c1c1e 162deg 171deg, #f5f5f7 171deg 180deg,
+      #1c1c1e 180deg 189deg, #f5f5f7 189deg 198deg, #1c1c1e 198deg 207deg, #f5f5f7 207deg 216deg,
+      #1c1c1e 216deg 225deg, #f5f5f7 225deg 234deg, #1c1c1e 234deg 243deg, #f5f5f7 243deg 252deg,
+      #1c1c1e 252deg 261deg, #f5f5f7 261deg 270deg, #1c1c1e 270deg 279deg, #f5f5f7 279deg 288deg,
+      #1c1c1e 288deg 297deg, #f5f5f7 297deg 306deg, #1c1c1e 306deg 315deg, #f5f5f7 315deg 324deg,
+      #1c1c1e 324deg 333deg, #f5f5f7 333deg 342deg, #1c1c1e 342deg 351deg, #f5f5f7 351deg 360deg);
+    position: relative;
+    box-shadow: 0 10px 40px rgba(48, 209, 88, 0.22), inset 0 0 0 1px rgba(255,255,255,0.12);
+    animation: board-in 1.1s var(--spring) both;
+  }
+  .board::before, .board::after {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .board::before { width: 42%; height: 42%; background: var(--green); box-shadow: inset 0 0 0 1px rgba(0,0,0,0.35); }
+  .board::after  { width: 16%; height: 16%; background: var(--red); }
+  @keyframes board-in {
+    from { opacity: 0; transform: rotate(-90deg) scale(0.6); }
+    to   { opacity: 1; transform: rotate(0) scale(1); }
+  }
+
+  h1 {
+    font-size: 40px;
+    font-weight: 700;
+    letter-spacing: -0.032em;
+    background: linear-gradient(180deg, #ffffff, #a1a1a6);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .tagline { color: var(--label-2); font-size: 16px; margin-top: 7px; letter-spacing: -0.005em; }
+
+  .settings { display: flex; flex-direction: column; gap: 14px; }
+
+  .row {
+    padding: 17px 19px;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+  }
+  .row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .row-title { font-size: 16px; font-weight: 590; letter-spacing: -0.012em; }
+  .row-value { font-size: 15px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+  .row-note { font-size: 13px; color: var(--label-3); line-height: 1.35; letter-spacing: 0; }
+
+  /* Segmented control — the iOS pill with a sliding thumb */
+  .seg {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 2px;
+    background: rgba(120, 120, 128, 0.20);
+    border-radius: 11px;
+    padding: 2px;
+    position: relative;
+    isolation: isolate;
+  }
+  .seg-thumb {
+    position: absolute;
+    z-index: -1;
+    top: 2px; bottom: 2px;
+    border-radius: 9px;
+    background: #636366;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.28), 0 1px 1px rgba(0, 0, 0, 0.16);
+    transition: transform 0.42s var(--spring), width 0.42s var(--spring), background 0.3s var(--ease);
+  }
+  .seg button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--label-2);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 560;
+    letter-spacing: -0.01em;
+    padding: 9px 4px;
+    border-radius: 9px;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    transition: color 0.28s var(--ease), transform 0.18s var(--spring);
+  }
+  .seg button[aria-selected="true"] { color: #fff; }
+  .seg button:active { transform: scale(0.94); }
+
+  .toggle-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
+  .toggle-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+
+  .switch {
+    appearance: none;
+    flex: 0 0 auto;
+    width: 51px; height: 31px;
+    border-radius: 999px;
+    background: rgba(120, 120, 128, 0.32);
+    position: relative;
+    cursor: pointer;
+    transition: background 0.32s var(--spring);
+    border: 0;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 27px; height: 27px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.3), 0 1px 1px rgba(0,0,0,0.16);
+    transition: transform 0.36s var(--spring), width 0.2s var(--ease);
+  }
+  .switch[aria-checked="true"] { background: var(--green); }
+  .switch[aria-checked="true"]::after { transform: translateX(20px); }
+  .switch:active::after { width: 31px; }
+  .switch[aria-checked="true"]:active::after { transform: translateX(16px); }
+
+  .btn {
+    appearance: none;
+    border: 0;
+    width: 100%;
+    padding: 17px;
+    border-radius: var(--r-md);
+    font: inherit;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    transition: transform 0.22s var(--spring), filter 0.22s var(--ease), background 0.22s var(--ease);
+  }
+  .btn:active { transform: scale(0.965); filter: brightness(0.92); }
+  .btn-primary {
+    background: linear-gradient(180deg, #34d861, #24b84a);
+    color: #00250c;
+    box-shadow: 0 10px 30px rgba(48, 209, 88, 0.3), inset 0 1px 0 rgba(255,255,255,0.28);
+  }
+  .btn-ghost { background: var(--surface-2); color: var(--label); border: 1px solid var(--hairline); }
+  .btn-danger-text { background: transparent; color: var(--red); font-weight: 560; }
+
+  .start-wrap { margin-top: 22px; }
+
+  /* ── Game ──────────────────────────────────────────────── */
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .icon-btn {
+    appearance: none;
+    border: 1px solid var(--hairline);
+    background: var(--surface);
+    color: var(--label);
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    transition: transform 0.22s var(--spring), background 0.22s var(--ease), opacity 0.22s var(--ease);
+  }
+  .icon-btn:active { transform: scale(0.9); background: var(--surface-2); }
+  .icon-btn:disabled { opacity: 0.3; cursor: default; }
+  .icon-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+  .match-meta { text-align: center; line-height: 1.25; }
+  .match-title { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+  .match-sub { font-size: 12.5px; color: var(--label-3); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; text-transform: uppercase; }
+
+  .players {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .players[data-count="1"], .players[data-count="2"] { grid-template-columns: 1fr; }
+  .players[data-count="3"], .players[data-count="4"],
+  .players[data-count="5"], .players[data-count="6"] { grid-template-columns: 1fr 1fr; }
+
+  .player {
+    position: relative;
+    padding: 14px 16px;
+    border-radius: var(--r-md);
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    overflow: hidden;
+    backdrop-filter: blur(30px) saturate(160%);
+    -webkit-backdrop-filter: blur(30px) saturate(160%);
+    transition: transform 0.45s var(--spring), background 0.35s var(--ease), border-color 0.35s var(--ease), box-shadow 0.45s var(--ease), opacity 0.35s var(--ease);
+  }
+  /* Three or more players sit two-up, so the card stacks instead of running in a row. */
+  .players[data-count="3"] .player, .players[data-count="4"] .player,
+  .players[data-count="5"] .player, .players[data-count="6"] .player {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 11px;
+    row-gap: 6px;
+    padding: 13px 14px;
+  }
+  .players[data-count="3"] .p-side, .players[data-count="4"] .p-side,
+  .players[data-count="5"] .p-side, .players[data-count="6"] .p-side {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .players[data-count="3"] .p-score, .players[data-count="4"] .p-score,
+  .players[data-count="5"] .p-score, .players[data-count="6"] .p-score { font-size: 30px; }
+
+  .player.idle { opacity: 0.5; }
+  .player.active {
+    background: rgba(48, 209, 88, 0.10);
+    border-color: rgba(48, 209, 88, 0.42);
+    box-shadow: 0 0 0 1px rgba(48, 209, 88, 0.22), 0 10px 34px rgba(48, 209, 88, 0.18);
+    transform: scale(1.012);
+  }
+  .player.out { opacity: 0.4; }
+  .player.out .p-score { text-decoration: line-through; text-decoration-thickness: 2px; }
+
+  .p-badge {
+    flex: 0 0 auto;
+    width: 38px; height: 38px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    font-weight: 680;
+    background: var(--surface-2);
+    color: var(--label-2);
+    letter-spacing: 0;
+    transition: background 0.35s var(--ease), color 0.35s var(--ease);
+  }
+  .player.active .p-badge { background: var(--green); color: #00250c; }
+
+  .p-main { flex: 1; min-width: 0; }
+  .p-name { font-size: 13px; font-weight: 600; color: var(--label-2); letter-spacing: 0.01em; display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .p-score {
+    font-size: 34px;
+    font-weight: 680;
+    letter-spacing: -0.028em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.12;
+  }
+  .p-score.flash { animation: score-flash 0.5s var(--spring); }
+  @keyframes score-flash {
+    0%   { transform: scale(1); }
+    35%  { transform: scale(1.16); color: var(--green); }
+    100% { transform: scale(1); }
+  }
+
+  .p-side { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+  .pips { display: flex; gap: 4px; }
+  .pip { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,0.16); transition: background 0.4s var(--spring), transform 0.4s var(--spring); }
+  .pip.on { background: var(--orange); transform: scale(1.2); box-shadow: 0 0 10px rgba(255,159,10,0.5); }
+  .p-stat { font-size: 11.5px; color: var(--label-3); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+
+  .checkout {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    font-weight: 640;
+    letter-spacing: 0.04em;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(255, 159, 10, 0.16);
+    color: var(--orange);
+    text-transform: uppercase;
+  }
+
+  /* Entry */
+  .entry { margin-top: auto; }
+
+  .display {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 14px 18px;
+    border-radius: var(--r-md);
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    margin-bottom: 12px;
+    min-height: 68px;
+    backdrop-filter: blur(30px);
+    -webkit-backdrop-filter: blur(30px);
+    transition: border-color 0.3s var(--ease), background 0.3s var(--ease);
+  }
+  .display.invalid { border-color: rgba(255, 69, 58, 0.55); background: rgba(255, 69, 58, 0.08); animation: shake 0.42s var(--ease); }
+  @keyframes shake {
+    10%, 90% { transform: translateX(-2px); }
+    20%, 80% { transform: translateX(4px); }
+    30%, 50%, 70% { transform: translateX(-7px); }
+    40%, 60% { transform: translateX(7px); }
+  }
+
+  .display-label { font-size: 12.5px; color: var(--label-3); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+  .display-hint { font-size: 13px; color: var(--label-2); margin-top: 3px; letter-spacing: -0.005em; }
+  .display-hint.warn { color: var(--red); }
+  .display-num {
+    font-size: 40px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .display-num.empty { color: var(--label-3); }
+  .display-num .arrow { font-size: 20px; color: var(--label-3); font-weight: 500; margin: 0 5px; }
+  .display-num .result { color: var(--green); }
+
+  /* Dart-by-dart pad */
+  .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  .slot {
+    padding: 11px 4px;
+    border-radius: var(--r-sm);
+    border: 1px dashed var(--hairline);
+    text-align: center;
+    font-size: 14px;
+    font-weight: 620;
+    letter-spacing: 0.01em;
+    color: var(--label-3);
+    font-variant-numeric: tabular-nums;
+    transition: all 0.3s var(--spring);
+  }
+  .slot.filled {
+    border-style: solid;
+    background: var(--surface-2);
+    border-color: var(--hairline-strong);
+    color: var(--label);
+    animation: slot-in 0.4s var(--spring);
+  }
+  .slot.filled.big { background: rgba(255, 159, 10, 0.14); border-color: rgba(255, 159, 10, 0.4); color: var(--orange); }
+  .slot.filled.dbl { background: rgba(48, 209, 88, 0.14); border-color: rgba(48, 209, 88, 0.4); color: var(--green); }
+  @keyframes slot-in { from { transform: scale(0.82); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  .mult { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 9px; }
+  .mbtn {
+    appearance: none;
+    border: 1px solid var(--hairline);
+    background: var(--surface);
+    color: var(--label-2);
+    font: inherit;
+    font-size: 14.5px;
+    font-weight: 620;
+    letter-spacing: -0.005em;
+    padding: 11px 4px;
+    border-radius: var(--r-sm);
+    cursor: pointer;
+    transition: transform 0.18s var(--spring), background 0.22s var(--ease), color 0.22s var(--ease), border-color 0.22s var(--ease);
+  }
+  .mbtn:active { transform: scale(0.93); }
+  .mbtn[data-m="2"].on { background: rgba(48, 209, 88, 0.18); border-color: rgba(48, 209, 88, 0.5); color: var(--green); }
+  .mbtn[data-m="3"].on { background: rgba(255, 159, 10, 0.18); border-color: rgba(255, 159, 10, 0.5); color: var(--orange); }
+  .mbtn[data-m="1"].on { background: var(--surface-2); border-color: var(--hairline-strong); color: #fff; }
+
+  .nums { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+  .nums.extra { grid-template-columns: repeat(4, 1fr); margin-top: 7px; }
+  .num {
+    appearance: none;
+    border: 1px solid var(--hairline);
+    background: var(--surface-2);
+    color: var(--label);
+    font: inherit;
+    font-size: 17px;
+    font-weight: 560;
+    font-variant-numeric: tabular-nums;
+    padding: 13px 0;
+    border-radius: var(--r-sm);
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    transition: transform 0.14s var(--spring), background 0.14s var(--ease);
+  }
+  .num:active { transform: scale(0.9); background: rgba(255, 255, 255, 0.22); }
+  .num[data-b="0"] { font-size: 14.5px; color: var(--label-2); background: var(--surface); }
+  .num[data-b="50"] { color: var(--red); background: rgba(255, 69, 58, 0.12); border-color: rgba(255, 69, 58, 0.3); }
+  .num.undo-dart { background: var(--surface); }
+  .num svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -4px; }
+  .num:disabled { opacity: 0.28; cursor: default; transform: none; }
+
+  .quick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 10px; }
+  .chip {
+    appearance: none;
+    border: 1px solid var(--hairline);
+    background: var(--surface);
+    color: var(--label-2);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    padding: 10px 2px;
+    border-radius: var(--r-sm);
+    cursor: pointer;
+    transition: transform 0.18s var(--spring), background 0.2s var(--ease), color 0.2s var(--ease);
+  }
+  .chip:active { transform: scale(0.92); background: var(--surface-2); color: #fff; }
+  .chip.max { color: var(--orange); border-color: rgba(255, 159, 10, 0.32); background: rgba(255, 159, 10, 0.10); }
+
+  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+  .key {
+    appearance: none;
+    border: 1px solid var(--hairline);
+    background: var(--surface-2);
+    color: var(--label);
+    font: inherit;
+    font-size: 26px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+    padding: 15px 0;
+    border-radius: var(--r-md);
+    cursor: pointer;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+    transition: transform 0.16s var(--spring), background 0.16s var(--ease), filter 0.16s var(--ease);
+  }
+  .key:active { transform: scale(0.93); background: rgba(255,255,255,0.20); }
+  .key svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -5px; }
+  .key-enter {
+    background: linear-gradient(180deg, #34d861, #24b84a);
+    color: #00250c;
+    border-color: transparent;
+    font-size: 17px;
+    font-weight: 650;
+    box-shadow: 0 8px 24px rgba(48, 209, 88, 0.26), inset 0 1px 0 rgba(255,255,255,0.28);
+  }
+  .key-enter:disabled { filter: saturate(0.15) brightness(0.7); cursor: default; box-shadow: none; }
+  .key-enter:active { background: linear-gradient(180deg, #2fc456, #1fa441); }
+
+  /* ── Overlays ──────────────────────────────────────────── */
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    /* Opaque enough to stand alone — backdrop-filter is a bonus, not a dependency. */
+    background: rgba(0, 0, 0, 0.74);
+    backdrop-filter: blur(24px) saturate(140%);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    animation: fade-in 0.28s var(--ease) both;
+  }
+  .overlay.show { display: flex; }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  .overlay.closing { animation: fade-out 0.3s var(--ease) both; }
+  @keyframes fade-out { to { opacity: 0; } }
+
+  /* BUST */
+  #bust { background: rgba(26, 0, 2, 0.84); }
+  #bust::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 46%, rgba(255, 69, 58, 0.42), transparent 62%);
+    animation: pulse-red 1.1s var(--ease) infinite alternate;
+    pointer-events: none;
+  }
+  @keyframes pulse-red { from { opacity: 0.55; transform: scale(0.94); } to { opacity: 1; transform: scale(1.06); } }
+
+  .bust-inner { text-align: center; position: relative; animation: slam 0.72s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+  @keyframes slam {
+    0%   { opacity: 0; transform: scale(2.6) rotate(-9deg); filter: blur(14px); }
+    55%  { opacity: 1; }
+    70%  { transform: scale(0.94) rotate(1.5deg); filter: blur(0); }
+    100% { transform: scale(1) rotate(-2deg); }
+  }
+  .bust-word {
+    font-size: clamp(68px, 21vw, 118px);
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    line-height: 0.92;
+    background: linear-gradient(180deg, #fff 6%, #ff6961 58%, #c9251c);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 70px rgba(255, 69, 58, 0.55);
+    animation: jitter 0.14s steps(2) 0.5s 3;
+  }
+  @keyframes jitter {
+    0% { transform: translate(0, 0); }
+    50% { transform: translate(-3px, 2px); }
+    100% { transform: translate(2px, -2px); }
+  }
+  .bust-sub { margin-top: 10px; font-size: 17px; font-weight: 600; color: #ffb3ae; letter-spacing: -0.01em; }
+  .bust-revert {
+    margin-top: 20px;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 11px 19px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    font-size: 15px;
+    font-weight: 560;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+    animation: rise 0.5s var(--spring) 0.34s both;
+  }
+  .bust-revert b { font-weight: 700; }
+  .bust-tap { margin-top: 26px; font-size: 12.5px; color: rgba(255,255,255,0.42); letter-spacing: 0.05em; text-transform: uppercase; animation: rise 0.5s var(--spring) 0.5s both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+  /* Win */
+  .sheet {
+    width: 100%;
+    max-width: 400px;
+    padding: 34px 28px 26px;
+    border-radius: 32px;
+    text-align: center;
+    background: rgba(28, 28, 30, 0.72);
+    border: 1px solid var(--hairline-strong);
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255,255,255,0.10);
+    backdrop-filter: blur(50px) saturate(180%);
+    -webkit-backdrop-filter: blur(50px) saturate(180%);
+    animation: sheet-in 0.62s var(--spring) both;
+    position: relative;
+  }
+  @keyframes sheet-in {
+    from { opacity: 0; transform: translateY(30px) scale(0.9); }
+    to   { opacity: 1; transform: none; }
+  }
+  .trophy {
+    width: 74px; height: 74px;
+    margin: 0 auto 18px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 36px;
+    background: linear-gradient(160deg, rgba(255,159,10,0.28), rgba(255,159,10,0.08));
+    border: 1px solid rgba(255, 159, 10, 0.35);
+    box-shadow: 0 12px 40px rgba(255, 159, 10, 0.24);
+    animation: pop 0.75s cubic-bezier(0.2, 1.6, 0.4, 1) 0.12s both;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.3) rotate(-25deg); }
+    to   { opacity: 1; transform: none; }
+  }
+  .sheet h2 { font-size: 28px; font-weight: 700; letter-spacing: -0.026em; }
+  .sheet p { color: var(--label-2); font-size: 15.5px; margin-top: 7px; }
+  .sheet-stats {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin: 22px 0 4px;
+    flex-wrap: wrap;
+  }
+  .stat-box {
+    flex: 1 1 90px;
+    padding: 12px 8px;
+    border-radius: 14px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid var(--hairline);
+  }
+  .stat-v { font-size: 21px; font-weight: 680; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .stat-l { font-size: 11px; color: var(--label-3); text-transform: uppercase; letter-spacing: 0.05em; margin-top: 2px; font-weight: 600; }
+  .sheet-actions { display: flex; flex-direction: column; gap: 9px; margin-top: 22px; }
+
+  /* Scoring guide */
+  .sheet.tall {
+    max-width: 440px;
+    max-height: 90vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 26px 22px 22px;
+    text-align: left;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  }
+  .sheet.tall::-webkit-scrollbar { width: 6px; }
+  .sheet.tall::-webkit-scrollbar-track { background: transparent; }
+  .sheet.tall::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 3px; }
+  .sheet.tall h2 { text-align: center; font-size: 24px; }
+  .sheet.tall > p { text-align: center; }
+
+  .board-svg {
+    display: block;
+    width: 100%;
+    max-width: 290px;
+    margin: 20px auto 0;
+    filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.6));
+    cursor: pointer;
+    animation: pop 0.8s cubic-bezier(0.2, 1.5, 0.4, 1) 0.1s both;
+  }
+  .board-svg .seg { transition: filter 0.22s var(--ease), opacity 0.22s var(--ease); }
+  .board-svg.picked .seg { opacity: 0.52; }
+  .board-svg .seg.hit { opacity: 1; filter: brightness(1.55) saturate(1.2) drop-shadow(0 0 7px rgba(255,255,255,0.55)); }
+  .board-svg text { font-size: 11px; font-weight: 700; fill: #f5f5f7; letter-spacing: 0.02em; }
+
+  .readout {
+    margin: 16px auto 0;
+    padding: 11px 16px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--hairline);
+    text-align: center;
+    min-height: 62px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    transition: background 0.28s var(--ease), border-color 0.28s var(--ease);
+  }
+  .readout.live { background: rgba(48, 209, 88, 0.10); border-color: rgba(48, 209, 88, 0.34); }
+  .readout-t { font-size: 16px; font-weight: 640; letter-spacing: -0.012em; }
+  .readout-v { font-size: 13px; color: var(--label-2); }
+  .readout-v b { color: var(--green); font-weight: 660; font-variant-numeric: tabular-nums; }
+
+  .legend { display: flex; flex-direction: column; gap: 1px; margin-top: 20px; border-radius: 14px; overflow: hidden; }
+  .leg {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .swatch {
+    flex: 0 0 auto;
+    width: 20px; height: 20px;
+    border-radius: 6px;
+    margin-top: 1px;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.16);
+  }
+  .swatch.round { border-radius: 50%; }
+  .leg-t { font-size: 14.5px; font-weight: 620; letter-spacing: -0.01em; }
+  .leg-d { font-size: 13px; color: var(--label-2); line-height: 1.35; margin-top: 1px; }
+  .leg-d b { color: var(--label); font-weight: 620; font-variant-numeric: tabular-nums; }
+
+  .rules { margin-top: 18px; display: flex; flex-direction: column; gap: 9px; }
+  .rule { display: flex; gap: 10px; font-size: 13.5px; color: var(--label-2); line-height: 1.4; }
+  .rule span:first-child { flex: 0 0 auto; }
+  .rule b { color: var(--label); font-weight: 620; }
+
+  .topbar-side { flex: 1; display: flex; gap: 8px; }
+  .topbar-side.right { justify-content: flex-end; }
+
+  canvas#confetti { position: fixed; inset: 0; z-index: 60; pointer-events: none; display: none; }
+  canvas#confetti.show { display: block; }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--safe-b) + 26px);
+    transform: translate(-50%, 130%);
+    z-index: 70;
+    padding: 11px 20px;
+    border-radius: 999px;
+    background: rgba(40, 40, 42, 0.86);
+    border: 1px solid var(--hairline-strong);
+    backdrop-filter: blur(30px);
+    -webkit-backdrop-filter: blur(30px);
+    font-size: 14.5px;
+    font-weight: 560;
+    letter-spacing: -0.005em;
+    white-space: nowrap;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.5);
+    transition: transform 0.55s var(--spring), opacity 0.4s var(--ease);
+    opacity: 0;
+  }
+  .toast.show { transform: translate(-50%, 0); opacity: 1; }
+
+  .foot { text-align: center; font-size: 12px; color: var(--label-3); margin-top: 20px; letter-spacing: 0.01em; }
+
+  @media (max-width: 380px) {
+    .quick { grid-template-columns: repeat(3, 1fr); }
+    .p-score { font-size: 30px; }
+    .key { font-size: 23px; padding: 13px 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ══ SETUP ══════════════════════════════════════════ -->
+  <section class="screen active" id="setup">
+    <div class="hero">
+      <div class="board"></div>
+      <h1>Oche</h1>
+      <p class="tagline">Keep score. Nothing else.</p>
+    </div>
+
+    <div class="settings">
+      <div class="card row">
+        <div class="row-head">
+          <span class="row-title">Players</span>
+          <span class="row-value" id="v-players">2</span>
+        </div>
+        <div class="seg" id="s-players" data-key="players"></div>
+      </div>
+
+      <div class="card row">
+        <div class="row-head">
+          <span class="row-title">Score entry</span>
+          <span class="row-value" id="v-entry">Dart by dart</span>
+        </div>
+        <div class="seg" id="s-entry" data-key="entry"></div>
+        <p class="row-note" id="n-entry">Tap what each dart hit — the app does every sum for you.</p>
+      </div>
+
+      <div class="card row">
+        <div class="row-head">
+          <span class="row-title">Game</span>
+          <span class="row-value" id="v-goal">Start at 501</span>
+        </div>
+        <div class="seg" id="s-goal" data-key="goal"></div>
+      </div>
+
+      <div class="card row">
+        <div class="row-head">
+          <span class="row-title">Direction</span>
+          <span class="row-value" id="v-dir">Count down</span>
+        </div>
+        <div class="seg" id="s-dir" data-key="dir"></div>
+        <p class="row-note" id="n-dir">Classic darts: subtract each visit from 501 and land exactly on zero.</p>
+      </div>
+
+      <div class="card row">
+        <div class="row-head">
+          <span class="row-title">Match length</span>
+          <span class="row-value" id="v-legs">First to 3 legs</span>
+        </div>
+        <div class="seg" id="s-legs" data-key="legs"></div>
+      </div>
+
+      <div class="card row">
+        <div class="row-head">
+          <span class="row-title">Round limit</span>
+          <span class="row-value" id="v-rounds">Unlimited</span>
+        </div>
+        <div class="seg" id="s-rounds" data-key="rounds"></div>
+        <p class="row-note" id="n-rounds">Rounds are unlimited — a leg runs until someone checks out.</p>
+      </div>
+
+      <div class="card row toggle-row">
+        <div class="toggle-copy">
+          <span class="row-title">Double out</span>
+          <span class="row-note">The final dart must land in a double. Leaving exactly 1 is a bust.</span>
+        </div>
+        <button class="switch" id="t-double" role="switch" aria-checked="true" aria-label="Double out"></button>
+      </div>
+    </div>
+
+    <div class="start-wrap">
+      <button class="btn btn-primary" id="start">Start Match</button>
+      <button class="btn btn-ghost" id="open-guide" style="margin-top:9px">How Scoring Works</button>
+    </div>
+    <p class="foot">Throw well. 🎯</p>
+  </section>
+
+  <!-- ══ GAME ═══════════════════════════════════════════ -->
+  <section class="screen" id="game">
+    <header class="topbar">
+      <div class="topbar-side">
+        <button class="icon-btn" id="quit" aria-label="Quit match">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="match-meta">
+        <div class="match-title" id="m-title">Leg 1</div>
+        <div class="match-sub" id="m-sub">Round 1 · 501</div>
+      </div>
+      <div class="topbar-side right">
+        <button class="icon-btn" id="help" aria-label="Scoring guide">
+          <svg viewBox="0 0 24 24"><path d="M9.1 9a3 3 0 015.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/><circle cx="12" cy="12" r="9.5"/></svg>
+        </button>
+        <button class="icon-btn" id="undo" aria-label="Undo last score" disabled>
+          <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="players" id="players"></div>
+
+    <div class="entry">
+      <div class="display" id="display">
+        <div>
+          <div class="display-label" id="d-label">Player 1 throws</div>
+          <div class="display-hint" id="d-hint">Tap each dart as it lands</div>
+        </div>
+        <div class="display-num empty" id="d-num">0</div>
+      </div>
+
+      <!-- Dart by dart: pick a multiplier, then the number the dart hit. -->
+      <div id="pad-dart">
+        <div class="slots" id="slots"></div>
+
+        <div class="mult" id="mult">
+          <button class="mbtn on" data-m="1">Single</button>
+          <button class="mbtn" data-m="2">Double</button>
+          <button class="mbtn" data-m="3">Treble</button>
+        </div>
+
+        <div class="nums" id="nums"></div>
+
+        <div class="nums extra">
+          <button class="num" data-b="0">Miss</button>
+          <button class="num" data-b="25">25</button>
+          <button class="num" data-b="50">Bull</button>
+          <button class="num undo-dart" id="d-del" aria-label="Undo last dart">
+            <svg viewBox="0 0 24 24"><path d="M20 6H9l-5 6 5 6h11a1 1 0 001-1V7a1 1 0 00-1-1z"/><path d="M15 10l-4 4M11 10l4 4"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Turn total: the old way, for anyone who already adds up at the board. -->
+      <div id="pad-total" hidden>
+        <div class="quick" id="quick"></div>
+        <div class="pad">
+          <button class="key" data-d="1">1</button>
+          <button class="key" data-d="2">2</button>
+          <button class="key" data-d="3">3</button>
+          <button class="key" data-d="4">4</button>
+          <button class="key" data-d="5">5</button>
+          <button class="key" data-d="6">6</button>
+          <button class="key" data-d="7">7</button>
+          <button class="key" data-d="8">8</button>
+          <button class="key" data-d="9">9</button>
+          <button class="key" id="k-del" aria-label="Delete">
+            <svg viewBox="0 0 24 24"><path d="M20 6H9l-5 6 5 6h11a1 1 0 001-1V7a1 1 0 00-1-1z"/><path d="M15 10l-4 4M11 10l4 4"/></svg>
+          </button>
+          <button class="key" data-d="0">0</button>
+          <button class="key key-enter" id="k-enter" disabled>Enter</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ══ OVERLAYS ═════════════════════════════════════════ -->
+<div class="overlay" id="bust">
+  <div class="bust-inner">
+    <div class="bust-word">BUST</div>
+    <div class="bust-sub" id="bust-sub">Player 1 scored 60 with 32 to go</div>
+    <div class="bust-revert" id="bust-revert">Score stays at <b>32</b></div>
+    <div class="bust-tap">Tap to continue</div>
+  </div>
+</div>
+
+<div class="overlay" id="win">
+  <div class="sheet">
+    <div class="trophy" id="win-icon">🏆</div>
+    <h2 id="win-title">Player 1 wins</h2>
+    <p id="win-sub">Takes the leg</p>
+    <div class="sheet-stats" id="win-stats"></div>
+    <div class="sheet-actions" id="win-actions"></div>
+  </div>
+</div>
+
+<div class="overlay" id="guide">
+  <div class="sheet tall">
+    <h2>How Scoring Works</h2>
+    <p>Three darts per turn. Tap the board to see what each ring is worth.</p>
+
+    <svg class="board-svg" id="board" viewBox="-118 -118 236 236" role="img" aria-label="Dartboard"></svg>
+
+    <div class="readout" id="readout">
+      <div class="readout-t" id="readout-t">Tap any part of the board</div>
+      <div class="readout-v" id="readout-v">The 20 sits at the top — that's where the big scores live.</div>
+    </div>
+
+    <div class="legend">
+      <div class="leg">
+        <span class="swatch" style="background:#e63b31"></span>
+        <div>
+          <div class="leg-t">Triple ring — ×3</div>
+          <div class="leg-d">The thin <b>inner</b> ring. Treble twenty is <b>60</b>, the most a single dart can score.</div>
+        </div>
+      </div>
+      <div class="leg">
+        <span class="swatch" style="background:#2ba14f"></span>
+        <div>
+          <div class="leg-t">Double ring — ×2</div>
+          <div class="leg-d">The thin <b>outer</b> ring. Double twenty is <b>40</b>. With <b>double out</b> on, your winning dart must land here.</div>
+        </div>
+      </div>
+      <div class="leg">
+        <span class="swatch round" style="background:#e63b31"></span>
+        <div>
+          <div class="leg-t">Bullseye — 50</div>
+          <div class="leg-d">The red centre. It counts as a double, so you can check out on it.</div>
+        </div>
+      </div>
+      <div class="leg">
+        <span class="swatch round" style="background:#2ba14f"></span>
+        <div>
+          <div class="leg-t">Outer bull — 25</div>
+          <div class="leg-d">The green ring around the bullseye. Not a double.</div>
+        </div>
+      </div>
+      <div class="leg">
+        <span class="swatch" style="background:#efe6d2"></span>
+        <div>
+          <div class="leg-t">Everything else — face value</div>
+          <div class="leg-d">The big black and cream beds score the number printed on the rim. Miss the board entirely and it's <b>0</b>.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="rules">
+      <div class="rule"><span>🎯</span><span>A perfect turn is <b>180</b> — three treble twenties, the most three darts can score.</span></div>
+      <div class="rule"><span>➖</span><span>Every dart comes off your remaining score. From <b>501</b>, throwing T20, T20, 20 is 140 and leaves you <b>361</b>.</span></div>
+      <div class="rule"><span>💥</span><span><b>Bust:</b> score more than you have left — or leave exactly 1 when double out is on — and the turn is void. Your score snaps back to where it started.</span></div>
+      <div class="rule"><span>🏁</span><span>Land on exactly <b>0</b> to check out and take the leg. The tracker shows you the darts to throw once you're under 170.</span></div>
+    </div>
+
+    <div class="sheet-actions">
+      <button class="btn btn-primary" id="close-guide">Got It</button>
+    </div>
+  </div>
+</div>
+
+<canvas id="confetti"></canvas>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ── Config ───────────────────────────────────────────── */
+
+  const OPTIONS = {
+    players: { values: [1, 2, 3, 4, 5, 6], labels: ["1", "2", "3", "4", "5", "6"], def: 1 },
+    entry:   { values: ["dart", "total"], labels: ["Dart by dart", "Turn total"], def: 0 },
+    goal:    { values: [101, 170, 301, 501, 701], labels: ["101", "170", "301", "501", "701"], def: 3 },
+    dir:     { values: ["down", "up"], labels: ["Count down", "Count up"], def: 0 },
+    legs:    { values: [1, 2, 3, 5, 7], labels: ["1", "2", "3", "5", "7"], def: 2 },
+    rounds:  { values: [0, 10, 15, 20, 30], labels: ["∞", "10", "15", "20", "30"], def: 0 },
+  };
+
+  // Totals that cannot be thrown with three darts.
+  const IMPOSSIBLE = new Set([163, 166, 169, 172, 173, 175, 176, 178, 179]);
+
+  const cfg = {
+    players: 2, entry: "dart", goal: 501, dir: "down", legs: 3, rounds: 0, doubleOut: true,
+  };
+
+  /* ── State ────────────────────────────────────────────── */
+
+  let S = null;         // live match state
+  let entry = "";       // turn-total keypad buffer
+  let mult = 1;         // pending multiplier in dart mode
+  let history = [];     // snapshots for undo, one per visit
+  let snapTaken = false; // a snapshot exists for the visit in progress
+  let locked = false;
+
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    players: $("players"), quick: $("quick"), display: $("display"),
+    dLabel: $("d-label"), dHint: $("d-hint"), dNum: $("d-num"),
+    mTitle: $("m-title"), mSub: $("m-sub"),
+    undo: $("undo"), enter: $("k-enter"),
+    bust: $("bust"), bustSub: $("bust-sub"), bustRevert: $("bust-revert"),
+    win: $("win"), winIcon: $("win-icon"), winTitle: $("win-title"),
+    winSub: $("win-sub"), winStats: $("win-stats"), winActions: $("win-actions"),
+    toast: $("toast"),
+  };
+
+  const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch (_) {} };
+
+  /* ── Checkout finder ──────────────────────────────────── */
+  // Shortest route to zero, e.g. 170 → T20 T20 BULL. Setup darts are singles and
+  // trebles only (nobody sets up on a double), and the finish is taken from the
+  // highest double down, which is how the standard checkout charts read.
+
+  const SETUP = {};                                    // dart value → natural label
+  for (let n = 1; n <= 20; n++) SETUP[n] = String(n);  // singles win ties: 15 is "15", not "T5"
+  for (let n = 7; n <= 20; n++) SETUP[n * 3] = "T" + n;
+  const SETUP_VALS = Object.keys(SETUP).map(Number).sort((a, b) => b - a);
+
+  const FIN_DOUBLE = [];
+  for (let n = 20; n >= 1; n--) FIN_DOUBLE.push({ v: n * 2, label: "D" + n });
+  FIN_DOUBLE.push({ v: 50, label: "BULL" });           // last resort: bull finishes are unloved
+
+  const FIN_ANY = (() => {
+    const seen = { ...SETUP, 25: "25", 50: "BULL" };
+    for (let n = 1; n <= 20; n++) if (!seen[n * 2]) seen[n * 2] = "D" + n;
+    return Object.keys(seen).map(Number).sort((a, b) => b - a).map((v) => ({ v, label: seen[v] }));
+  })();
+
+  const coCache = new Map();
+
+  // maxDarts: how many darts are left in the visit — a 2-dart finish is useless
+  // to a player who only has one dart in hand.
+  function checkout(rem, maxDarts = 3) {
+    if (cfg.dir !== "down" || maxDarts < 1) return null;
+    const floor = cfg.doubleOut ? 2 : 1;
+    if (rem < floor || rem > 170) return null;
+
+    const key = `${rem}:${maxDarts}:${cfg.doubleOut ? "d" : "s"}`;
+    if (coCache.has(key)) return coCache.get(key);
+
+    const fins = cfg.doubleOut ? FIN_DOUBLE : FIN_ANY;
+    let found = null;
+
+    search:
+    {
+      for (const f of fins) if (f.v === rem) { found = [f.label]; break search; }
+      if (maxDarts < 2) break search;
+
+      for (const f of fins) {
+        const need = rem - f.v;
+        if (need > 0 && SETUP[need]) { found = [SETUP[need], f.label]; break search; }
+      }
+      if (maxDarts < 3) break search;
+
+      for (const f of fins) {
+        for (const a of SETUP_VALS) {
+          const need = rem - f.v - a;
+          if (need <= 0) continue;
+          if (SETUP[need]) { found = [SETUP[a], SETUP[need], f.label]; break search; }
+        }
+      }
+    }
+
+    coCache.set(key, found);
+    return found;
+  }
+
+  /* ── Setup screen ─────────────────────────────────────── */
+
+  function buildSegments() {
+    for (const key of Object.keys(OPTIONS)) {
+      const opt = OPTIONS[key];
+      const seg = document.querySelector(`.seg[data-key="${key}"]`);
+      const thumb = document.createElement("div");
+      thumb.className = "seg-thumb";
+      seg.appendChild(thumb);
+      opt.labels.forEach((label, i) => {
+        const b = document.createElement("button");
+        b.textContent = label;
+        b.setAttribute("aria-selected", i === opt.def ? "true" : "false");
+        b.addEventListener("click", () => select(key, i));
+        seg.appendChild(b);
+      });
+      select(key, opt.def, true);
+    }
+  }
+
+  function select(key, index, silent) {
+    const seg = document.querySelector(`.seg[data-key="${key}"]`);
+    const buttons = [...seg.querySelectorAll("button")];
+    buttons.forEach((b, i) => b.setAttribute("aria-selected", i === index ? "true" : "false"));
+
+    const thumb = seg.querySelector(".seg-thumb");
+    const move = () => {
+      const w = (seg.clientWidth - 4) / buttons.length;
+      thumb.style.width = w + "px";
+      thumb.style.transform = `translateX(${2 + index * w}px)`;
+    };
+    move();
+    requestAnimationFrame(move);
+
+    cfg[key] = OPTIONS[key].values[index];
+
+    if (!silent) buzz(6);
+    reflectSetup();
+  }
+
+  function reflectSetup() {
+    const down = cfg.dir === "down";
+    $("v-players").textContent = cfg.players === 1 ? "Solo practice" : cfg.players;
+    $("v-entry").textContent = cfg.entry === "dart" ? "Dart by dart" : "Turn total";
+    $("n-entry").textContent = cfg.entry === "dart"
+      ? "Tap what each dart hit — the app does every sum for you."
+      : "Enter one number per turn: the total of all three darts, added up yourself.";
+    $("v-goal").textContent = (down ? "Start at " : "Race to ") + cfg.goal;
+    $("v-dir").textContent = down ? "Count down" : "Count up";
+    $("n-dir").textContent = down
+      ? `Classic darts: subtract each visit from ${cfg.goal} and land exactly on zero.`
+      : `Add up each visit and land exactly on ${cfg.goal}. Overshoot and you bust.`;
+    $("v-legs").textContent = cfg.legs === 1 ? "Single leg" : `First to ${cfg.legs} legs`;
+    $("v-rounds").textContent = cfg.rounds === 0 ? "Unlimited" : `${cfg.rounds} rounds`;
+    $("n-rounds").textContent = cfg.rounds === 0
+      ? "Rounds are unlimited — a leg runs until someone checks out."
+      : `If nobody checks out within ${cfg.rounds} rounds, the ${down ? "lowest" : "highest"} score takes the leg.`;
+
+    // Double out only means something when you are counting down to zero.
+    $("t-double").closest(".card").style.display = down ? "" : "none";
+  }
+
+  $("t-double").addEventListener("click", (e) => {
+    cfg.doubleOut = e.currentTarget.getAttribute("aria-checked") !== "true";
+    e.currentTarget.setAttribute("aria-checked", String(cfg.doubleOut));
+    coCache.clear();
+    buzz(8);
+  });
+
+  window.addEventListener("resize", () => {
+    for (const key of Object.keys(OPTIONS)) {
+      const seg = document.querySelector(`.seg[data-key="${key}"]`);
+      const i = [...seg.querySelectorAll("button")].findIndex((b) => b.getAttribute("aria-selected") === "true");
+      if (i >= 0) select(key, i, true);
+    }
+  });
+
+  /* ── Match lifecycle ──────────────────────────────────── */
+
+  const startValue = () => (cfg.dir === "down" ? cfg.goal : 0);
+
+  function newMatch() {
+    S = {
+      legsWon: Array(cfg.players).fill(0),
+      starter: 0,
+      leg: 1,
+      matchOver: false,
+      ...freshLeg(0),
+      // whole-match totals, kept across legs
+      totalPoints: Array(cfg.players).fill(0),
+      totalDarts: Array(cfg.players).fill(0),
+      best: Array(cfg.players).fill(0),
+    };
+    history = [];
+    entry = "";
+    snapTaken = false;
+    setMult(1);
+    $("pad-dart").hidden = cfg.entry !== "dart";
+    $("pad-total").hidden = cfg.entry === "dart";
+    show("game");
+    render();
+  }
+
+  function freshLeg(starter) {
+    return {
+      scores: Array(cfg.players).fill(startValue()),
+      points: Array(cfg.players).fill(0),
+      visits: Array(cfg.players).fill(0),
+      thrown: Array(cfg.players).fill(0),   // darts thrown this leg
+      last: Array(cfg.players).fill(null),
+      done: Array(cfg.players).fill(false), // finished this leg
+      darts: [],                            // the visit in progress
+      current: starter,
+      round: 1,
+    };
+  }
+
+  function nextLeg() {
+    S.leg++;
+    S.starter = (S.starter + 1) % cfg.players;
+    Object.assign(S, freshLeg(S.starter));
+    history = [];
+    entry = "";
+    snapTaken = false;
+    setMult(1);
+    hide(el.win);
+    render();
+  }
+
+  /* ── Scoring ──────────────────────────────────────────── */
+
+  const visitSum = () => S.darts.reduce((a, d) => a + d.v, 0);
+
+  // One dart just landed. Judge it straight away — a dart can win the leg or bust
+  // the visit halfway through, and the two darts after it never get thrown.
+  function throwDart(base, m) {
+    if (locked || S.darts.length >= 3) return;
+    const p = S.current;
+
+    const v = base === 50 ? 50 : base === 25 ? 25 : base * m;
+    const label = base === 50 ? "BULL" : base === 25 ? "25" : base === 0 ? "MISS"
+      : (m === 3 ? "T" : m === 2 ? "D" : "") + base;
+    const isDouble = base === 50 || (base >= 1 && base <= 20 && m === 2);
+
+    if (!S.darts.length) { history.push(snapshot()); snapTaken = true; }
+    S.darts.push({ v, label, isDouble });
+    setMult(1);                          // the multiplier is per-dart, not sticky
+
+    const start = S.scores[p];
+    const sum = visitSum();
+    const live = cfg.dir === "down" ? start - sum : start + sum;
+    const target = cfg.dir === "down" ? 0 : cfg.goal;
+    const dbl = cfg.dir === "down" && cfg.doubleOut;
+
+    const overshot = cfg.dir === "down" ? live < 0 : live > cfg.goal;
+    const stuckOnOne = dbl && live === 1;
+    const noDouble = dbl && live === 0 && !isDouble;
+
+    if (overshot || stuckOnOne || noDouble) {
+      bust(p, { start, sum, label, overshot, stuckOnOne, noDouble });
+      return;
+    }
+
+    buzz(v >= 40 ? [8, 28, 14] : 6);
+
+    if (live === target) finishVisit(p, sum, live, true);
+    else if (S.darts.length === 3) finishVisit(p, sum, live, false);
+    else render();
+  }
+
+  function undoDart() {
+    if (locked || !S.darts.length) return;
+    S.darts.pop();
+    if (!S.darts.length && snapTaken) { history.pop(); snapTaken = false; }
+    setMult(1);
+    buzz(4);
+    render();
+  }
+
+  // Turn-total mode: one number for the whole visit.
+  function submit() {
+    if (locked || !entry) return;
+    const score = parseInt(entry, 10);
+    const p = S.current;
+
+    if (score > 180 || IMPOSSIBLE.has(score)) {
+      reject(score > 180 ? "180 is the maximum for three darts" : `${score} can't be thrown with three darts`);
+      return;
+    }
+
+    const start = S.scores[p];
+    const live = cfg.dir === "down" ? start - score : start + score;
+    const target = cfg.dir === "down" ? 0 : cfg.goal;
+    const overshot = cfg.dir === "down" ? live < 0 : live > cfg.goal;
+    const stuckOnOne = cfg.dir === "down" && cfg.doubleOut && live === 1;
+
+    history.push(snapshot());
+    snapTaken = true;
+    entry = "";
+    S.darts = [{ v: score, label: String(score), isDouble: false }];
+
+    if (overshot || stuckOnOne) {
+      bust(p, { start, sum: score, label: null, overshot, stuckOnOne, noDouble: false });
+      return;
+    }
+
+    buzz(score >= 100 ? [10, 40, 18] : 10);
+    finishVisit(p, score, live, live === target, 3);
+  }
+
+  // Bank the visit and hand the darts to the next player.
+  function finishVisit(p, sum, live, checkedOut, dartCount) {
+    const darts = dartCount || S.darts.length;
+
+    S.scores[p] = live;
+    S.points[p] += sum;
+    S.visits[p]++;
+    S.thrown[p] += darts;
+    S.last[p] = sum;
+    S.totalPoints[p] += sum;
+    S.totalDarts[p] += darts;
+    if (sum > S.best[p]) S.best[p] = sum;
+    S.darts = [];
+    snapTaken = false;
+
+    if (checkedOut) {
+      S.done[p] = true;
+      locked = true;                 // no further entry while the checkout settles
+      render(p);
+      setTimeout(() => legWon(p, true), 480);
+      return;
+    }
+
+    advance();
+    render(p);
+  }
+
+  function advance() {
+    const start = S.current;
+    let n = start;
+    for (let i = 0; i < cfg.players; i++) {
+      n = (n + 1) % cfg.players;
+      if (!S.done[n]) break;
+    }
+    // A full lap back to the leg's starter means the round is complete.
+    const wrapped = passesStarter(start, n);
+    S.current = n;
+    if (wrapped) {
+      S.round++;
+      if (cfg.rounds > 0 && S.round > cfg.rounds) {
+        setTimeout(timeUp, 260);
+      }
+    }
+  }
+
+  function passesStarter(from, to) {
+    // Walk forward from `from` (exclusive) to `to` (inclusive); did we cross the starter?
+    let i = from;
+    for (let k = 0; k < cfg.players; k++) {
+      i = (i + 1) % cfg.players;
+      if (i === S.starter) return true;
+      if (i === to) return false;
+    }
+    return false;
+  }
+
+  function timeUp() {
+    // Round limit reached: closest to the target takes the leg.
+    const alive = S.scores.map((v, i) => ({ v, i }));
+    const best = cfg.dir === "down"
+      ? Math.min(...alive.map((a) => a.v))
+      : Math.max(...alive.map((a) => a.v));
+    const leaders = alive.filter((a) => a.v === best);
+    if (leaders.length > 1) {
+      showWin({
+        icon: "🤝", title: "Drawn leg",
+        sub: `Nobody checked out in ${cfg.rounds} rounds — it's a tie on ${best}.`,
+        stats: [], draw: true,
+      });
+      return;
+    }
+    legWon(leaders[0].i, false);
+  }
+
+  function bust(p, { start, sum, label, overshot, stuckOnOne, noDouble }) {
+    locked = true;
+
+    // The busting darts still count as thrown, but the visit scores nothing.
+    // In turn-total mode we never learn the real count, so assume a full visit.
+    const darts = cfg.entry === "dart" ? S.darts.length : 3;
+    S.visits[p]++;
+    S.thrown[p] += darts;
+    S.totalDarts[p] += darts;
+    S.last[p] = "BUST";
+    S.darts = [];
+    snapTaken = false;
+
+    const who = name(p);
+    const dart = label ? `${label} ` : "";
+    el.bustSub.textContent =
+      noDouble   ? `${dart}lands on zero — but the winning dart has to be a double`
+    : stuckOnOne ? `${dart}leaves exactly 1, and you can't double out from 1`
+    : cfg.dir === "down"
+        ? `${who} threw ${sum} with only ${start} to go`
+        : `${who} threw ${sum} — that overshoots ${cfg.goal}`;
+
+    el.bustRevert.innerHTML = `Score stays at <b>${start}</b>`;
+    el.bust.classList.remove("closing");
+    el.bust.classList.add("show");
+    buzz([40, 60, 40, 60, 90]);
+
+    const dismiss = () => {
+      el.bust.removeEventListener("click", dismiss);
+      clearTimeout(timer);
+      hide(el.bust);
+      locked = false;
+      advance();
+      render();
+    };
+    const timer = setTimeout(dismiss, 2600);
+    el.bust.addEventListener("click", dismiss);
+  }
+
+  function legWon(p, checkedOut) {
+    S.legsWon[p]++;
+    const matchOver = S.legsWon[p] >= cfg.legs;
+    S.matchOver = matchOver;
+
+    const avg = S.totalDarts[p] ? (S.totalPoints[p] / S.totalDarts[p]) * 3 : 0;
+    const stats = [
+      { v: S.thrown[p], l: "Darts" },
+      { v: avg.toFixed(1), l: "3-dart avg" },
+      { v: S.best[p] || "—", l: "Best visit" },
+    ];
+
+    if (matchOver) {
+      confetti();
+      buzz([60, 50, 60, 50, 140]);
+      showWin({
+        icon: "🏆",
+        title: `${name(p)} wins the match`,
+        sub: cfg.legs === 1 ? "Winner takes all" : `${S.legsWon[p]}–${bestOther(p)} on legs`,
+        stats, matchOver: true,
+      });
+    } else {
+      buzz([30, 40, 60]);
+      showWin({
+        icon: checkedOut ? "🎯" : "🏁",
+        title: `${name(p)} takes leg ${S.leg}`,
+        sub: checkedOut
+          ? `Checked out on ${S.round === 1 ? "the opening round" : "round " + S.round}`
+          : `Closest to the target after ${cfg.rounds} rounds`,
+        stats, matchOver: false,
+      });
+    }
+  }
+
+  const bestOther = (p) => Math.max(...S.legsWon.filter((_, i) => i !== p), 0);
+  const name = (i) => `Player ${i + 1}`;
+
+  /* ── Undo ─────────────────────────────────────────────── */
+
+  function snapshot() {
+    return JSON.parse(JSON.stringify({
+      scores: S.scores, points: S.points, visits: S.visits, thrown: S.thrown,
+      last: S.last, done: S.done, darts: S.darts, current: S.current, round: S.round,
+      totalPoints: S.totalPoints, totalDarts: S.totalDarts, best: S.best,
+    }));
+  }
+
+  function undo() {
+    if (locked || !history.length) return;
+    Object.assign(S, history.pop());
+    entry = "";
+    snapTaken = false;
+    setMult(1);
+    buzz(12);
+    toast(S.darts.length ? "Visit undone" : "Last visit undone");
+    render();
+  }
+
+  /* ── Rendering ────────────────────────────────────────── */
+
+  // What a player's score reads right now — mid-visit, that means darts already thrown.
+  const liveOf = (i) => i === S.current && !S.done[i]
+    ? (cfg.dir === "down" ? S.scores[i] - visitSum() : S.scores[i] + visitSum())
+    : S.scores[i];
+
+  function render(flashIndex = -1) {
+    el.players.dataset.count = cfg.players;
+    el.players.innerHTML = "";
+
+    const dartsLeft = 3 - S.darts.length;
+
+    for (let i = 0; i < cfg.players; i++) {
+      const active = i === S.current && !S.done[i];
+      const shown = liveOf(i);
+      const co = active ? checkout(shown, cfg.entry === "dart" ? dartsLeft : 3) : null;
+
+      const card = document.createElement("div");
+      card.className = "player" + (active ? " active" : S.done[i] ? " out" : " idle");
+
+      const avg = S.thrown[i] ? ((S.points[i] / S.thrown[i]) * 3).toFixed(1) : "—";
+      const last = S.last[i] === null ? "—" : S.last[i];
+
+      card.innerHTML = `
+        <div class="p-badge">P${i + 1}</div>
+        <div class="p-main">
+          <div class="p-name">
+            <span>${name(i)}</span>
+            ${co ? `<span class="checkout">${co.join(" ")}</span>` : ""}
+          </div>
+          <div class="p-score${i === flashIndex ? " flash" : ""}">${shown}</div>
+        </div>
+        <div class="p-side">
+          ${cfg.legs > 1 ? `<div class="pips">${
+            Array.from({ length: cfg.legs }, (_, k) =>
+              `<span class="pip${k < S.legsWon[i] ? " on" : ""}"></span>`).join("")
+          }</div>` : ""}
+          <div class="p-stat">Last ${last} · Avg ${avg}</div>
+        </div>`;
+      el.players.appendChild(card);
+    }
+
+    el.mTitle.textContent = cfg.legs > 1 ? `Leg ${S.leg} of ${cfg.legs * 2 - 1}` : "Single leg";
+    const roundTxt = cfg.rounds > 0
+      ? `Round ${Math.min(S.round, cfg.rounds)} of ${cfg.rounds}`
+      : `Round ${S.round}`;
+    el.mSub.textContent = `${roundTxt} · ${cfg.dir === "down" ? "" : "→ "}${cfg.goal}${cfg.dir === "down" && cfg.doubleOut ? " · Double out" : ""}`;
+    el.undo.disabled = history.length === 0;
+
+    renderEntry();
+  }
+
+  function renderEntry() {
+    if (cfg.entry === "dart") { renderDartEntry(); return; }
+    renderTotalEntry();
+  }
+
+  function renderDartEntry() {
+    const p = S.current;
+    const sum = visitSum();
+    const live = liveOf(p);
+    const n = S.darts.length;
+
+    el.dLabel.textContent = `${name(p)} · dart ${Math.min(n + 1, 3)} of 3`;
+
+    const co = checkout(live, 3 - n);
+    el.dHint.className = "display-hint";
+    el.dHint.textContent = co
+      ? `${live} left — ${co.join(" ")} to finish`
+      : cfg.dir === "down" ? `${live} left` : `${cfg.goal - live} to go`;
+
+    if (!n) {
+      el.dNum.className = "display-num empty";
+      el.dNum.textContent = "0";
+    } else {
+      el.dNum.className = "display-num";
+      el.dNum.innerHTML = `${sum}<span class="arrow">→</span><span class="${live === 0 ? "result" : ""}">${live}</span>`;
+    }
+
+    // Slots
+    const slots = $("slots");
+    slots.innerHTML = "";
+    for (let i = 0; i < 3; i++) {
+      const d = S.darts[i];
+      const s = document.createElement("div");
+      s.className = "slot" + (d ? " filled" : "") + (d && d.v >= 40 ? " big" : "") + (d && d.isDouble ? " dbl" : "");
+      s.textContent = d ? d.label : `Dart ${i + 1}`;
+      slots.appendChild(s);
+    }
+    $("d-del").disabled = !n;
+  }
+
+  function renderTotalEntry() {
+    const p = S.current;
+    const rem = S.scores[p];
+    el.dLabel.textContent = `${name(p)} scores`;
+
+    if (!entry) {
+      el.dNum.className = "display-num empty";
+      el.dNum.textContent = "0";
+      const co = checkout(rem);
+      el.dHint.className = "display-hint";
+      el.dHint.textContent = co
+        ? `${rem} left — ${co.join(" ")} to finish`
+        : cfg.dir === "down"
+          ? `${rem} left · total of all three darts`
+          : `${cfg.goal - rem} to go · total of all three darts`;
+      el.enter.disabled = true;
+      return;
+    }
+
+    const score = parseInt(entry, 10);
+    const next = cfg.dir === "down" ? rem - score : rem + score;
+    const target = cfg.dir === "down" ? 0 : cfg.goal;
+    const overshot = cfg.dir === "down" ? next < 0 : next > cfg.goal;
+    const badLeave = cfg.dir === "down" && cfg.doubleOut && next === 1;
+    const willBust = overshot || badLeave;
+
+    el.dNum.className = "display-num";
+    el.dNum.innerHTML = willBust
+      ? `${score}<span class="arrow">→</span><span style="color:var(--red)">BUST</span>`
+      : `${score}<span class="arrow">→</span><span class="${next === target ? "result" : ""}">${next}</span>`;
+
+    el.dHint.className = "display-hint" + (willBust ? " warn" : "");
+    el.dHint.textContent = badLeave
+      ? "Leaves 1 — impossible to double out"
+      : overshot
+        ? cfg.dir === "down" ? `Only ${rem} left to throw at` : `That would pass ${cfg.goal}`
+        : next === target
+          ? cfg.doubleOut && cfg.dir === "down" ? "Checkout! Confirm the double landed" : "Checkout!"
+          : "Enter the total of all three darts";
+
+    el.enter.disabled = false;
+  }
+
+  /* ── Keypad ───────────────────────────────────────────── */
+
+  function setMult(m) {
+    mult = m;
+    document.querySelectorAll(".mbtn").forEach((b) => b.classList.toggle("on", +b.dataset.m === m));
+  }
+
+  function press(d) {
+    if (locked) return;
+    if (entry.length >= 3) return;
+    const nextEntry = entry + d;
+    if (parseInt(nextEntry, 10) > 180) { reject("180 is the maximum for three darts"); return; }
+    entry = String(parseInt(nextEntry, 10));
+    buzz(4);
+    renderEntry();
+  }
+
+  function del() {
+    if (locked) return;
+    entry = entry.slice(0, -1);
+    buzz(4);
+    renderEntry();
+  }
+
+  function reject(msg) {
+    el.display.classList.remove("invalid");
+    void el.display.offsetWidth;
+    el.display.classList.add("invalid");
+    setTimeout(() => el.display.classList.remove("invalid"), 500);
+    buzz([25, 40, 25]);
+    toast(msg);
+  }
+
+  /* ── Overlays & chrome ────────────────────────────────── */
+
+  function show(id) {
+    document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id));
+  }
+
+  function hide(node) {
+    node.classList.add("closing");
+    setTimeout(() => { node.classList.remove("show", "closing"); }, 280);
+  }
+
+  function showWin({ icon, title, sub, stats, matchOver, draw }) {
+    locked = true;
+    el.winIcon.textContent = icon;
+    el.winTitle.textContent = title;
+    el.winSub.textContent = sub;
+    el.winStats.innerHTML = (stats || []).map(
+      (s) => `<div class="stat-box"><div class="stat-v">${s.v}</div><div class="stat-l">${s.l}</div></div>`
+    ).join("");
+
+    el.winActions.innerHTML = "";
+    const add = (label, cls, fn) => {
+      const b = document.createElement("button");
+      b.className = "btn " + cls;
+      b.textContent = label;
+      b.addEventListener("click", fn);
+      el.winActions.appendChild(b);
+    };
+
+    if (matchOver) {
+      add("Rematch", "btn-primary", () => { hide(el.win); stopConfetti(); locked = false; newMatch(); });
+      add("New Setup", "btn-ghost", () => { hide(el.win); stopConfetti(); locked = false; show("setup"); });
+    } else if (draw) {
+      add("Replay Leg", "btn-primary", () => { locked = false; hide(el.win); Object.assign(S, freshLeg(S.starter)); history = []; render(); });
+      add("Quit Match", "btn-danger-text", () => { hide(el.win); locked = false; show("setup"); });
+    } else {
+      add("Next Leg", "btn-primary", () => { locked = false; nextLeg(); });
+      add("Quit Match", "btn-danger-text", () => { hide(el.win); locked = false; show("setup"); });
+    }
+
+    el.win.classList.remove("closing");
+    el.win.classList.add("show");
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    el.toast.textContent = msg;
+    el.toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.toast.classList.remove("show"), 2200);
+  }
+
+  /* ── Confetti ─────────────────────────────────────────── */
+
+  const cv = $("confetti");
+  const ctx = cv.getContext("2d");
+  let bits = [], raf = 0;
+
+  function confetti() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    cv.width = innerWidth; cv.height = innerHeight;
+    cv.classList.add("show");
+    const colors = ["#30d158", "#0a84ff", "#ff9f0a", "#bf5af2", "#ff453a", "#ffffff"];
+    bits = Array.from({ length: 130 }, () => ({
+      x: Math.random() * cv.width,
+      y: -20 - Math.random() * cv.height * 0.5,
+      w: 6 + Math.random() * 7,
+      h: 9 + Math.random() * 9,
+      vy: 2.2 + Math.random() * 3.4,
+      vx: -1.4 + Math.random() * 2.8,
+      rot: Math.random() * Math.PI,
+      vr: -0.12 + Math.random() * 0.24,
+      c: colors[(Math.random() * colors.length) | 0],
+    }));
+    cancelAnimationFrame(raf);
+    tick();
+    setTimeout(stopConfetti, 5200);
+  }
+
+  function tick() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    for (const b of bits) {
+      b.x += b.vx; b.y += b.vy; b.rot += b.vr; b.vy += 0.012;
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.rot);
+      ctx.fillStyle = b.c;
+      ctx.globalAlpha = b.y > cv.height * 0.85 ? Math.max(0, 1 - (b.y - cv.height * 0.85) / (cv.height * 0.15)) : 1;
+      ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
+      ctx.restore();
+    }
+    bits = bits.filter((b) => b.y < cv.height + 30);
+    if (bits.length) raf = requestAnimationFrame(tick);
+    else cv.classList.remove("show");
+  }
+
+  function stopConfetti() {
+    cancelAnimationFrame(raf);
+    bits = [];
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    cv.classList.remove("show");
+  }
+
+  /* ── Scoring guide: a real dartboard, drawn to scale ──── */
+
+  const BOARD_ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+  const RING = { dOut: 100, dIn: 93, tOut: 62, tIn: 55, bOut: 13, bIn: 6.2, num: 109 };
+  const INK = { black: "#17171a", cream: "#efe6d2", red: "#e63b31", green: "#2ba14f" };
+
+  const board = $("board");
+  const readT = $("readout-t");
+  const readV = $("readout-v");
+
+  const pt = (r, deg) => {
+    const a = (deg * Math.PI) / 180;
+    return [r * Math.cos(a), r * Math.sin(a)];
+  };
+
+  // An annulus sector: out along r2 clockwise, back along r1.
+  function sector(r1, r2, a1, a2) {
+    const [x1, y1] = pt(r2, a1), [x2, y2] = pt(r2, a2);
+    const [x3, y3] = pt(r1, a2), [x4, y4] = pt(r1, a1);
+    return `M${x1} ${y1}A${r2} ${r2} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${r1} ${r1} 0 0 0 ${x4} ${y4}Z`;
+  }
+
+  function svgEl(tag, attrs) {
+    const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+
+  function addSeg(d, fill, title, value) {
+    const p = svgEl("path", {
+      d, fill, class: "seg", stroke: "rgba(0,0,0,0.5)", "stroke-width": "0.6",
+    });
+    p.dataset.t = title;
+    p.dataset.v = value;
+    board.appendChild(p);
+  }
+
+  function buildBoard() {
+    board.appendChild(svgEl("circle", {
+      cx: 0, cy: 0, r: 116, fill: "#0b0b0d", stroke: "rgba(255,255,255,0.09)", "stroke-width": "1",
+    }));
+
+    BOARD_ORDER.forEach((n, i) => {
+      const c = -90 + i * 18;
+      const a1 = c - 9, a2 = c + 9;
+      const even = i % 2 === 0;
+      const bed = even ? INK.black : INK.cream;
+      const ring = even ? INK.red : INK.green;
+
+      addSeg(sector(RING.bOut, RING.tIn, a1, a2), bed, `Single ${n}`, `${n} points`);
+      addSeg(sector(RING.tIn, RING.tOut, a1, a2), ring, `Treble ${n}`, `<b>${n * 3}</b> points · ${n} × 3`);
+      addSeg(sector(RING.tOut, RING.dIn, a1, a2), bed, `Single ${n}`, `${n} points`);
+      addSeg(sector(RING.dIn, RING.dOut, a1, a2), ring, `Double ${n}`, `<b>${n * 2}</b> points · a valid checkout`);
+
+      const [tx, ty] = pt(RING.num, c);
+      const t = svgEl("text", { x: tx, y: ty, "text-anchor": "middle", "dominant-baseline": "central" });
+      t.textContent = n;
+      board.appendChild(t);
+    });
+
+    const bullOuter = svgEl("circle", {
+      cx: 0, cy: 0, r: RING.bOut, fill: INK.green, class: "seg",
+      stroke: "rgba(0,0,0,0.5)", "stroke-width": "0.6",
+    });
+    bullOuter.dataset.t = "Outer bull";
+    bullOuter.dataset.v = "<b>25</b> points · not a double";
+
+    const bullInner = svgEl("circle", {
+      cx: 0, cy: 0, r: RING.bIn, fill: INK.red, class: "seg",
+      stroke: "rgba(0,0,0,0.5)", "stroke-width": "0.6",
+    });
+    bullInner.dataset.t = "Bullseye";
+    bullInner.dataset.v = "<b>50</b> points · counts as a double";
+
+    board.appendChild(bullOuter);
+    board.appendChild(bullInner);
+
+    board.addEventListener("click", (e) => {
+      const seg = e.target.closest(".seg");
+      if (!seg) return;
+      board.querySelectorAll(".seg.hit").forEach((s) => s.classList.remove("hit"));
+      seg.classList.add("hit");
+      board.classList.add("picked");
+      $("readout").classList.add("live");
+      readT.textContent = seg.dataset.t;
+      readV.innerHTML = seg.dataset.v;
+      buzz(6);
+    });
+  }
+
+  function openGuide() {
+    board.classList.remove("picked");
+    board.querySelectorAll(".seg.hit").forEach((s) => s.classList.remove("hit"));
+    $("readout").classList.remove("live");
+    readT.textContent = "Tap any part of the board";
+    readV.textContent = "The 20 sits at the top — that's where the big scores live.";
+    $("guide").classList.remove("closing");
+    $("guide").classList.add("show");
+    buzz(8);
+  }
+
+  /* ── Wiring ───────────────────────────────────────────── */
+
+  buildSegments();
+  buildBoard();
+
+  $("open-guide").addEventListener("click", openGuide);
+  $("help").addEventListener("click", () => { if (!locked) openGuide(); });
+  $("close-guide").addEventListener("click", () => hide($("guide")));
+  $("guide").addEventListener("click", (e) => { if (e.target === $("guide")) hide($("guide")); });
+
+  const QUICK = [0, 26, 41, 45, 60, 81, 85, 100, 140, 180];
+  QUICK.forEach((n) => {
+    const b = document.createElement("button");
+    b.className = "chip" + (n === 180 ? " max" : "");
+    b.textContent = n === 0 ? "MISS" : n;
+    b.addEventListener("click", () => {
+      if (locked) return;
+      entry = String(n);
+      buzz(6);
+      renderEntry();
+    });
+    el.quick.appendChild(b);
+  });
+
+  // Dart-by-dart pad: 1–20, then the specials.
+  const nums = $("nums");
+  for (let n = 1; n <= 20; n++) {
+    const b = document.createElement("button");
+    b.className = "num";
+    b.dataset.b = n;
+    b.textContent = n;
+    nums.appendChild(b);
+  }
+
+  $("pad-dart").addEventListener("click", (e) => {
+    const b = e.target.closest(".num[data-b]");
+    if (b) throwDart(+b.dataset.b, mult);
+    const m = e.target.closest(".mbtn");
+    if (m) { setMult(+m.dataset.m); buzz(5); }
+  });
+  $("d-del").addEventListener("click", undoDart);
+
+  document.querySelectorAll(".key[data-d]").forEach((k) =>
+    k.addEventListener("click", () => press(k.dataset.d)));
+  $("k-del").addEventListener("click", del);
+  el.enter.addEventListener("click", submit);
+  el.undo.addEventListener("click", undo);
+  $("start").addEventListener("click", () => { buzz(14); newMatch(); });
+  $("quit").addEventListener("click", () => {
+    if (locked) return;
+    if (confirm("Quit this match? The score will be lost.")) show("setup");
+  });
+
+  document.addEventListener("keydown", (e) => {
+    const guideOpen = $("guide").classList.contains("show");
+    if (e.key === "Escape" && guideOpen) { hide($("guide")); return; }
+    if (e.key === "?") { guideOpen ? hide($("guide")) : openGuide(); return; }
+    if (guideOpen) return;
+    if (!$("game").classList.contains("active")) return;
+    if (el.bust.classList.contains("show")) { el.bust.click(); return; }
+    if (locked) return;
+
+    const k = e.key.toLowerCase();
+    if (k === "u") { undo(); return; }
+
+    if (cfg.entry === "dart") {
+      if (k === "s") setMult(1);
+      else if (k === "d") setMult(2);
+      else if (k === "t") setMult(3);
+      else if (k === "backspace") { e.preventDefault(); undoDart(); }
+      return;
+    }
+
+    if (e.key >= "0" && e.key <= "9") press(e.key);
+    else if (e.key === "Enter") submit();
+    else if (e.key === "Backspace") { e.preventDefault(); del(); }
+  });
+})();
+</script>
+</body>
+</html>
